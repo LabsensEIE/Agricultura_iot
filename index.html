@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10251f">
+  <meta name="description" content="Panel IoT para monitoreo de precisión del invernadero Labsens PUCV.">
+  <title>Invernadero IoT Labsens PUCV</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#home" aria-label="Labsens PUCV, inicio">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span><b>LABSENS</b><small>PUCV · AGRICULTURA 4.0</small></span>
+      </a>
+      <div class="workspace-label">ESPACIO DE TRABAJO</div>
+      <nav class="nav-menu" aria-label="Navegación principal">
+        <a class="nav-link active" href="#home" data-page="home"><span class="nav-icon">◫</span> Home</a>
+        <a class="nav-link" href="#analytics" data-page="analytics"><span class="nav-icon">⌁</span> Analytics</a>
+        <a class="nav-link" href="#capturas" data-page="capturas"><span class="nav-icon">◰</span> Capturas</a>
+        <a class="nav-link" href="#tutorial" data-page="tutorial"><span class="nav-icon">▤</span> Tutorial</a>
+        <a class="nav-link" href="#historial" data-page="historial"><span class="nav-icon">◷</span> Historial</a>
+        <a class="nav-link" href="#configuraciones" data-page="configuraciones"><span class="nav-icon">⚙</span> Configuraciones</a>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="connection-card">
+        <div class="connection-top"><span class="status-dot" id="sidebarDot"></span><span id="sidebarConnection">Sin conexión a Supabase</span></div>
+        <p id="sidebarRpiStatus">Raspberry Pi: Sin dato</p><small id="sidebarLastData">Último dato: —</small>
+        <div class="connection-line"><span id="sidebarSignalBar"></span></div>
+        <div class="connection-foot"><span>SUPABASE / RPi</span><b id="sidebarLatency">—</b></div>
+      </div>
+      <div class="sidebar-footer"><span class="avatar">L</span><span><b>Labsens PUCV</b><small>Invernadero experimental</small></span><span class="more">•••</span></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Abrir menú">☰</button>
+        <div class="breadcrumbs"><span>Labsens PUCV</span><i>/</i><b id="pageCrumb">Overview</b></div>
+        <div class="topbar-actions">
+          <span class="live-pill" id="supabasePill"><span class="pulse-dot" id="supabasePillDot"></span><span id="liveLabel">SIN CONEXIÓN SUPABASE</span></span>
+          <span class="live-pill" id="rpiPill"><span class="pulse-dot" id="rpiPillDot"></span><span id="rpiLabel">RPi: SIN DATOS</span></span>
+          <button class="icon-button" id="notificationBtn" aria-label="Ver alertas">♧<span class="notification-count" id="notificationCount">0</span></button>
+          <div class="top-date"><span class="date-icon">◷</span><span id="todayLabel">Actualizando fecha…</span></div>
+        </div>
+      </header>
+
+      <div class="connection-notice" id="globalConnectionNotice" role="status">
+        No se muestran datos porque no hay conexión activa con Supabase. Configura y conecta Supabase en <b>Configuraciones</b> para ver mediciones y capturas reales.
+      </div>
+
+      <section class="page-section active" id="page-home">
+        <div class="hero">
+          <img src="https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=1800&q=85" alt="" class="hero-image" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=1800&q=85'">
+          <div class="hero-overlay"></div>
+          <div class="hero-content">
+            <div class="eyebrow"><span class="eyebrow-line"></span> PRECISION AGRICULTURE · PUCV</div>
+            <h1>Un ecosistema más<br><em>inteligente y vivo.</em></h1>
+            <p>Monitoreo ambiental en tiempo real para entender, anticipar y optimizar el desarrollo de tus cultivos.</p>
+            <a class="hero-cta" href="#analytics">Explorar analítica <span>↗</span></a>
+          </div>
+          <div class="hero-caption"><span class="caption-dot"></span> INVERNADERO EXPERIMENTAL <span class="caption-separator">/</span> NODO 01</div>
+          <div class="hero-glass-note"><span class="note-icon">✳</span><span><b>Microclima bajo control</b><small id="heroLastData">Último dato: —</small></span></div>
+        </div>
+
+        <div class="section-heading">
+          <div><div class="eyebrow dark-eyebrow">MONITOREO EN VIVO</div><h2>Resumen ambiental <span class="heading-spark">✳</span></h2><p>Lecturas del último ciclo de adquisición del invernadero.</p></div>
+          <div class="updated-label"><span class="pulse-dot" id="updatedDot"></span> Último dato: <b id="lastUpdated">—</b></div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card kpi-temp">
+            <div class="kpi-top"><span class="kpi-icon">☼</span><span class="trend neutral" id="tempTrend">—</span></div>
+            <div class="kpi-label">Temperatura del aire</div>
+            <div class="kpi-value"><span id="tempValue">—</span><small>°C</small></div>
+            <div class="kpi-foot"><span class="range-dot green"></span> Zona objetivo 22–28 °C</div>
+            <div class="sparkline"><canvas id="sparkTemp" aria-label="Tendencia de temperatura"></canvas></div>
+          </article>
+          <article class="kpi-card kpi-humidity">
+            <div class="kpi-top"><span class="kpi-icon">◌</span><span class="trend neutral" id="humTrend">—</span></div>
+            <div class="kpi-label">Humedad relativa</div>
+            <div class="kpi-value"><span id="humValue">—</span><small>%</small></div>
+            <div class="kpi-foot"><span class="range-dot green"></span> Zona objetivo 60–80 %</div>
+            <div class="sparkline"><canvas id="sparkHum" aria-label="Tendencia de humedad"></canvas></div>
+          </article>
+          <article class="kpi-card kpi-vpd">
+            <div class="kpi-top"><span class="kpi-icon">◈</span><span class="trend neutral" id="vpdTrend">—</span></div>
+            <div class="kpi-label">Déficit de presión de vapor</div>
+            <div class="kpi-value"><span id="vpdValue">—</span><small>kPa</small></div>
+            <div class="kpi-foot"><span class="range-dot green"></span> Objetivo referencial 0.8–1.2 kPa</div>
+            <div class="sparkline"><canvas id="sparkVpd" aria-label="Tendencia de VPD"></canvas></div>
+          </article>
+          <article class="kpi-card kpi-radiation">
+            <div class="kpi-top"><span class="kpi-icon">✺</span><span class="trend neutral" id="radTrend">—</span></div>
+            <div class="kpi-label">Radiación fotosintética</div>
+            <div class="kpi-value"><span id="radValue">—</span><small>µmol/m²/s</small></div>
+            <div class="kpi-foot"><span class="range-dot green"></span> PAR · sensor de radiación</div>
+            <div class="sparkline"><canvas id="sparkRad" aria-label="Tendencia de radiación"></canvas></div>
+          </article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel chart-panel">
+            <div class="panel-header"><div><div class="eyebrow dark-eyebrow">ÚLTIMOS 60 MIN</div><h3>Dinámica del microclima</h3></div><div class="chart-legend"><span><i class="legend-temp"></i> Temp.</span><span><i class="legend-hum"></i> Humedad</span></div></div>
+            <div class="chart-wrap"><canvas id="homeChart" aria-label="Gráfico de temperatura y humedad"></canvas></div>
+            <div class="panel-bottom"><span><span class="range-dot green"></span> <span id="chartStatusText">Sin conexión a Supabase</span></span><span id="homeLastReadingLabel">Último dato: —</span></div>
+          </article>
+          <article class="panel device-panel">
+            <div class="panel-header"><div><div class="eyebrow dark-eyebrow">INFRAESTRUCTURA</div><h3>Estado del sistema</h3></div><span class="device-status" id="deviceStatusBadge"><span class="pulse-dot" id="deviceStatusDot"></span> <span id="deviceStatusText">Sin enlace</span></span></div>
+            <div class="device-visual"><div class="device-orbit orbit-one"></div><div class="device-orbit orbit-two"></div><div class="pi-chip"><span>Rπ</span><small>4 B</small></div><div class="device-wave"></div></div>
+            <div class="device-stats"><div><small>Supabase</small><b id="supabaseStateDetail">No conectado</b></div><div><small>Raspberry Pi (red)</small><b id="rpiStateDetail">Sin reporte</b></div><div><small>Último dato</small><b id="latencyValue">—</b></div><div><small>Estado del ciclo</small><b id="cycleValue">Sin datos</b></div></div>
+            <div class="device-bottom"><span class="status-dot" id="modbusDot"></span> <span id="modbusStatus">No conectado a Supabase</span><span class="device-link">●</span></div>
+          </article>
+        </div>
+        <div class="bottom-grid">
+          <article class="panel alerts-panel"><div class="panel-header"><div><div class="eyebrow dark-eyebrow">CENTRO DE ALERTAS</div><h3>Eventos recientes</h3></div><span class="subtle-count" id="alertCount">00 EVENTOS</span></div><div id="alertsList" class="alerts-list"></div><button class="text-button" data-go="configuraciones">Configurar umbrales <span>↗</span></button></article>
+          <article class="panel insight-panel"><div class="insight-symbol">✳</div><div class="eyebrow">INSIGHT DEL SISTEMA</div><h3>El equilibrio está en los detalles.</h3><p>El VPD combina temperatura y humedad para estimar la demanda evaporativa del ambiente. Mantenerlo en una zona adecuada ayuda a gestionar el estrés hídrico del cultivo.</p><a href="#analytics" class="inline-link">Ver zona VPD <span>→</span></a><div class="insight-decoration">LABSENS</div></article>
+        </div>
+      </section>
+
+      <section class="page-section" id="page-analytics">
+        <div class="page-title-row"><div><div class="eyebrow dark-eyebrow">LECTURA DE DATOS</div><h1>Analytics <span class="heading-spark">✳</span></h1><p>Compara variables y descubre patrones en el microclima.</p></div><span class="live-pill" id="analyticsPill"><span class="pulse-dot"></span> <span id="analyticsPillText">SIN CONEXIÓN</span></span></div>
+        <div class="analytics-kpis"><div class="mini-stat"><small>Temperatura media</small><b id="avgTemp">—</b><span>Últimas 24 horas</span></div><div class="mini-stat"><small>Humedad media</small><b id="avgHum">—</b><span>Últimas 24 horas</span></div><div class="mini-stat"><small>VPD medio</small><b id="avgVpd">—</b><span>Últimas 24 horas</span></div><div class="mini-stat"><small>Estado del enlace</small><b id="analyticsConnSummary">Desconectado</b><span id="analyticsLastSeen">Último dato: —</span></div></div>
+        <div class="analytics-grid"><article class="panel"><div class="panel-header"><div><div class="eyebrow dark-eyebrow">COMPARATIVA MULTIVARIABLE</div><h3>Variables por hora</h3></div><select id="analyticsRange" class="select-control" aria-label="Rango del gráfico"><option value="12">Últimas 12 h</option><option value="24" selected>Últimas 24 h</option><option value="6">Últimas 6 h</option></select></div><div class="chart-wrap tall"><canvas id="analyticsChart" aria-label="Comparación de variables ambientales"></canvas></div><p class="chart-note">Las variables con unidades diferentes se normalizan para facilitar la comparación. Consulta los valores exactos en el historial.</p></article>
+          <article class="panel vpd-panel"><div class="panel-header"><div><div class="eyebrow dark-eyebrow">ESTADO FITOSANITARIO</div><h3>Zona óptima de VPD</h3></div><span class="tag-soft">REFERENCIAL</span></div><div class="vpd-meter"><div class="meter-labels"><span>0.0</span><span>0.8–1.2 kPa</span><span>2.5</span></div><div class="meter-track"><div class="meter-optimal"></div><div class="meter-marker" id="vpdMarker"><span id="vpdMarkerLabel">—</span></div></div><div class="meter-scale"><span>Bajo</span><span>Óptimo</span><span>Alto</span></div></div><div class="vpd-reading"><div><small>VPD actual</small><b><span id="analyticsVpd">—</span> <small>kPa</small></b></div><span class="zone-badge" id="vpdZoneBadge">● Sin datos</span></div><p class="vpd-description" id="vpdDescription">No hay lecturas disponibles porque no estás conectado a Supabase.</p><div class="vpd-factors"><div><span>Temperatura</span><b id="vpdTempFactor">—</b></div><div><span>Humedad relativa</span><b id="vpdHumFactor">—</b></div></div></article></div>
+        <article class="panel hourly-panel"><div class="panel-header"><div><div class="eyebrow dark-eyebrow">RESUMEN DIARIO</div><h3>Estadísticas por hora</h3></div><span class="muted-text" id="hourlyModeLabel">Sin conexión a Supabase</span></div><div class="table-scroll"><table><thead><tr><th>Franja horaria</th><th>Temp. media</th><th>Humedad media</th><th>VPD medio</th><th>Radiación media</th><th>Estado</th></tr></thead><tbody id="hourlyTable"></tbody></table></div></article>
+      </section>
+
+      <section class="page-section" id="page-capturas">
+        <div class="page-title-row">
+          <div>
+            <div class="eyebrow dark-eyebrow">OBSERVACIÓN VISUAL · GOOGLE DRIVE &amp; SUPABASE</div>
+            <h1>Capturas del invernadero <span class="heading-spark">✳</span></h1>
+            <p>Inspecciona evidencias fotográficas subidas por el nodo, conteo de frutos, colores, tamaños y seguimiento en cámara fija.</p>
+          </div>
+          <div class="page-actions-inline">
+            <button class="secondary-button" id="refreshCapturas">↻ Actualizar</button>
+            <button class="primary-button" id="triggerCaptureCmd">+ Solicitar captura <span>↗</span></button>
+          </div>
+        </div>
+
+        <div class="history-summary">
+          <div><span class="summary-icon">◰</span><div><small>Capturas filtradas</small><b id="capturesTotal">0</b></div></div>
+          <div><span class="summary-icon">◈</span><div><small>Frutos detectados (filtro)</small><b id="capturesFruitsTotal">0</b></div></div>
+          <div><span class="summary-icon">◉</span><div><small>Estado de enlace y último dato</small><b id="capturesSource">No conectado a Supabase</b></div></div>
+        </div>
+
+        <article class="panel history-panel">
+          <div class="history-filters">
+            <label>Desde<input type="date" id="capDateFrom"></label>
+            <label>Hasta<input type="date" id="capDateTo"></label>
+            <label>Buscar archivo, color o nota<input type="text" id="capSearch" placeholder="Ej. rojo, mediano, cosecha..."></label>
+            <label>Mín. frutos<select id="capMinFruits">
+              <option value="0">0+ frutos (todos)</option>
+              <option value="1">1+ fruto</option>
+              <option value="3">3+ frutos</option>
+              <option value="5">5+ frutos</option>
+            </select></label>
+            <button class="secondary-button" id="clearCaptureFilters">Limpiar filtros</button>
+          </div>
+
+          <div class="captures-grid" id="capturesGrid"></div>
+          <div class="table-footer">
+            <span id="capturesInfo">Sin conexión a Supabase · 0 capturas</span>
+            <span class="muted-text" id="capturesHint">Tabla: plant_observations · Remoto: gdrive</span>
+          </div>
+        </article>
+        <p class="footnote">Cuando conectes Supabase en Configuraciones, se consultará <code>plant_observations</code>. Las rutas <code>gdrive:...</code> indican respaldo en Google Drive.</p>
+      </section>
+
+      <section class="page-section" id="page-tutorial">
+        <div class="page-title-row"><div><div class="eyebrow dark-eyebrow">DOCUMENTACIÓN TÉCNICA INTERACTIVA</div><h1>Guía de implementación <span class="heading-spark">✳</span></h1><p>Explora cada módulo de la plataforma, filtra datos y capturas, y revisa el flujo edge-to-cloud.</p></div><span class="tag-soft">RASPBERRY PI 4 B · SUPABASE</span></div>
+        <div class="tutorial-intro"><div><span class="tutorial-icon">⌘</span><div><h3>Arquitectura de referencia</h3><p>Sensores I2C / RS485 → Raspberry Pi (systemd + SQLite WAL) → Supabase + rclone (Google Drive) → Dashboard.</p></div></div><div class="architecture"><span>SENSORES</span><b>→</b><span>RASPBERRY PI</span><b>→</b><span>SUPABASE / DRIVE</span><b>→</b><span>DASHBOARD</span></div></div>
+        <div class="tutorial-layout"><div class="tutorial-steps">
+          <button class="tutorial-step active" data-step="0"><span>01</span><span><b>Conexión física</b><small>I2C, RS485 y Raspberry Pi</small></span><span>↗</span></button>
+          <button class="tutorial-step" data-step="1"><span>02</span><span><b>Servicio systemd y SQLite</b><small>Arranque automático y caché</small></span><span>↗</span></button>
+          <button class="tutorial-step" data-step="2"><span>03</span><span><b>Capturas y Google Drive</b><small>Cómo ver y filtrar fotos</small></span><span>↗</span></button>
+          <button class="tutorial-step" data-step="3"><span>04</span><span><b>Historial y filtros</b><small>Búsqueda, rangos y CSV</small></span><span>↗</span></button>
+          <button class="tutorial-step" data-step="4"><span>05</span><span><b>Conectar Supabase en web</b><small>URL, clave anon y tablas</small></span><span>↗</span></button>
+        </div><article class="panel tutorial-content" id="tutorialContent"></article></div>
+        <div class="notice-box"><span>ⓘ</span><p><b>Importante:</b> usa siempre la clave pública <code>anon</code> / <code>publishable</code> con políticas RLS en el navegador. Nunca expongas tu <code>service_role</code> ni credenciales de Google Drive/Supabase en repositorios públicos de GitHub.</p></div>
+      </section>
+
+      <section class="page-section" id="page-historial">
+        <div class="page-title-row"><div><div class="eyebrow dark-eyebrow">REGISTRO DE ADQUISICIÓN</div><h1>Historial de datos <span class="heading-spark">✳</span></h1><p>Filtra mediciones, inspecciona eventos y exporta tus datos.</p></div><button class="primary-button" id="exportCsv">↓ Exportar CSV</button></div>
+        <div class="history-summary"><div><span class="summary-icon">◷</span><div><small>Registros disponibles</small><b id="historyTotal">0</b></div></div><div><span class="summary-icon">⌁</span><div><small>Último dato obtenido</small><b id="historyLastSeen">—</b></div></div><div><span class="summary-icon">◉</span><div><small>Estado de conexión</small><b id="historySource">No conectado a Supabase</b></div></div></div>
+        <article class="panel history-panel"><div class="history-filters"><label>Desde<input type="date" id="dateFrom"></label><label>Hasta<input type="date" id="dateTo"></label><label>Variable<select id="variableFilter"><option value="all">Todas las variables</option><option value="temp">Temperatura</option><option value="hum">Humedad</option><option value="vpd">VPD</option><option value="rad">Radiación</option></select></label><label>Estado<select id="statusFilter"><option value="all">Todos</option><option value="normal">Normal</option><option value="warning">Alerta</option></select></label><label>Buscar fecha/hora<input type="text" id="historySearch" placeholder="Ej. 14/12/2026"></label><button class="secondary-button" id="clearFilters">Limpiar filtros</button></div><div class="table-scroll"><table class="history-table"><thead><tr><th>Fecha y hora</th><th>Temperatura</th><th>Humedad</th><th>VPD</th><th>Radiación PAR</th><th>Estado</th></tr></thead><tbody id="historyTable"></tbody></table></div><div class="table-footer"><span id="tableInfo">No conectado a Supabase · 0 registros</span><div class="pagination" id="pagination"></div></div></article>
+        <p class="footnote">Sin conexión a Supabase no se muestran datos simulados. Conecta Supabase en Configuraciones para consultar la tabla real.</p>
+      </section>
+
+      <section class="page-section" id="page-configuraciones">
+        <div class="page-title-row"><div><div class="eyebrow dark-eyebrow">CONTROL DEL SISTEMA</div><h1>Configuraciones <span class="heading-spark">✳</span></h1><p>Conecta tu backend, ajusta umbrales y revisa el estado de conexión.</p></div><span class="tag-soft">AJUSTES LOCALES</span></div>
+        <div class="settings-grid"><div class="settings-main">
+          <article class="panel settings-panel"><div class="settings-heading"><span class="settings-icon">⌘</span><div><h3>Conexión Supabase</h3><p>Configura el cliente para leer mediciones y observaciones.</p></div><span class="tag-soft">CLIENT SDK</span></div><form id="supabaseForm" class="settings-form"><label>Project URL<input type="url" id="supabaseUrl" placeholder="https://tu-proyecto.supabase.co" autocomplete="url"></label><label>Anon / Publishable Key<input type="password" id="supabaseKey" placeholder="sb_publishable_… o anon key" autocomplete="off"></label><label>Tabla de lecturas<input type="text" id="tableName" value="sensor_readings" placeholder="sensor_readings o greenhouse_readings"></label><label>Tabla de capturas / observaciones<input type="text" id="observationsTableName" value="plant_observations" placeholder="plant_observations"></label><label>Device ID (opcional, para filtrar o enviar comandos)<input type="text" id="deviceIdInput" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label><div class="inline-check"><input type="checkbox" id="rememberConfig"><label for="rememberConfig">Recordar configuración en este navegador</label></div><div class="form-actions"><button type="submit" class="primary-button">Conectar y probar <span>↗</span></button><span class="form-message" id="supabaseMessage" role="status">No conectado a Supabase</span></div></form><div class="security-note"><span>♧</span><p>Usa solo una clave pública (anon/publishable) protegida con políticas RLS. Nunca pegues la <b>service_role key</b> aquí. Las credenciales solo se guardan localmente si marcas la casilla.</p></div></article>
+          <article class="panel settings-panel"><div class="settings-heading"><span class="settings-icon">♧</span><div><h3>Umbrales de alerta</h3><p>Define los límites visuales para el monitoreo.</p></div></div><div class="threshold-list"><div class="threshold-row"><div><b>Temperatura máxima</b><small>Alerta sobre este valor</small></div><strong><span id="tempThresholdLabel">30</span> °C</strong><input type="range" min="20" max="45" value="30" id="tempThreshold"></div><div class="threshold-row"><div><b>Humedad mínima</b><small>Alerta bajo este valor</small></div><strong><span id="humThresholdLabel">45</span> %</strong><input type="range" min="20" max="70" value="45" id="humThreshold"></div><div class="threshold-row"><div><b>VPD máximo</b><small>Alerta sobre este valor</small></div><strong><span id="vpdThresholdLabel">1.4</span> kPa</strong><input type="range" min="0.5" max="2.5" step="0.1" value="1.4" id="vpdThreshold"></div><div class="threshold-row"><div><b>Radiación mínima</b><small>Alerta bajo este valor</small></div><strong><span id="radThresholdLabel">150</span> µmol</strong><input type="range" min="0" max="500" step="10" value="150" id="radThreshold"></div></div></article>
+        </div><div class="settings-side"><article class="panel mode-panel"><div class="settings-heading"><span class="settings-icon">◉</span><div><h3>Modo de operación</h3><p>Datos simulados desactivados por defecto.</p></div></div><div class="mode-choice"><div><b>Habilitar simulación local (opcional)</b><small>Desactivado por defecto para no confundir con datos de la Raspberry Pi.</small></div><label class="switch"><input type="checkbox" id="simulationToggle"><span></span></label></div><div class="mode-state"><span class="status-dot" id="modeDot"></span><span id="modeStateText">No conectado a Supabase · Simulación desactivada</span></div><div class="mode-separator"></div><div class="mode-info"><span>●</span><p>Si no estás conectado a Supabase y la simulación está apagada, no se muestran datos para evitar confusiones con la Raspberry Pi.</p></div></article><article class="panel system-info"><div class="eyebrow dark-eyebrow">INFORMACIÓN DEL NODO</div><h3>Labsens Edge</h3><div class="info-row"><span>Supabase</span><b id="infoSupabaseStatus">No conectado</b></div><div class="info-row"><span>Raspberry Pi (red)</span><b id="infoRpiStatus">Sin reporte</b></div><div class="info-row"><span>Último dato</span><b id="infoLastData">—</b></div><div class="info-row"><span>Persistencia</span><b>systemd + SQLite WAL</b></div><div class="info-row"><span>Nube y archivos</span><b>Supabase + rclone Drive</b></div><div class="info-row"><span>Última actualización UI</span><b id="settingsUpdated">—</b></div></article></div></div>
+      </section>
+      <footer class="app-footer"><span>© 2026 LABSENS PUCV · INVERNADERO IoT</span><span>Diseñado para agricultura de precisión <b>✳</b></span></footer>
+    </main>
+  </div>
+
+  <!-- Modal visor ampliado de captura -->
+  <div class="capture-modal" id="captureModal" aria-hidden="true">
+    <div class="panel capture-modal-card">
+      <div class="capture-modal-head">
+        <div>
+          <h3 id="capModalTitle">Detalle de captura</h3>
+          <small id="capModalDate">—</small>
+        </div>
+        <button class="secondary-button" id="capModalClose" type="button">✕ Cerrar</button>
+      </div>
+      <div class="capture-modal-body">
+        <div class="capture-modal-media">
+          <img id="capModalImg" alt="Vista ampliada de captura">
+          <div class="capture-modal-nav">
+            <button class="secondary-button" id="capModalPrev" type="button">← Anterior</button>
+            <span id="capModalCounter">1 / 1</span>
+            <button class="secondary-button" id="capModalNext" type="button">Siguiente →</button>
+          </div>
+        </div>
+        <div class="capture-modal-info">
+          <div class="cap-detail-box">
+            <b>Descripción general</b>
+            <p id="capModalSummary">—</p>
+          </div>
+          <div class="cap-detail-box">
+            <b>Colores y tamaños</b>
+            <p id="capModalColorSize">—</p>
+          </div>
+          <div class="cap-detail-box">
+            <b>Seguimiento en cámara fija (cosecha / caída)</b>
+            <p id="capModalAbsence">—</p>
+          </div>
+          <div class="cap-detail-box">
+            <b>Respaldo / ruta</b>
+            <code id="capModalPath">—</code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
